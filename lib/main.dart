@@ -1,28 +1,30 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-import 'core/app_config.dart';
+import 'app.dart';
+import 'data/app_database.dart';
+import 'data/auth_repository.dart';
+import 'data/parcel_repository.dart';
+import 'firebase_options.dart'; // flutterfire configure үүсгэнэ 
+import 'providers/auth_provider.dart';
 
-void main() {
-  runApp(const CargoApp());
-}
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-class CargoApp extends StatelessWidget {
-  const CargoApp({super.key});
+  final database = AppDatabase();
+  final firestore = FirebaseFirestore.instance;
+  final auth = AuthProvider(
+    AuthRepository(database, FirebaseAuth.instance, firestore),
+  );
+  await auth.restore();
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Карго',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-      ), 
-      home: Scaffold(
-        appBar: AppBar(title: const Text('Карго')),
-        body: const Center(
-          child: Text('1 кг-ийн тариф: ${AppConfig.tarif}₮'),
-        ),
-      ),
-    );
-  }
+  runApp(
+    CargoApp(
+      auth: auth,
+      parcelRepository: ParcelRepository(database, firestore),
+    ),
+  );
 }
