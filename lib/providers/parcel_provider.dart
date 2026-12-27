@@ -5,6 +5,7 @@ import '../core/pricing.dart';
 import '../data/parcel_repository.dart';
 import '../models/app_user.dart';
 import '../models/parcel.dart';
+import '../models/parcel_status.dart';
 
 class ParcelProvider extends ChangeNotifier {
   ParcelProvider(this._repository);
@@ -33,7 +34,7 @@ class ParcelProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await _repository.fetchParcels(user);
-      if (_user?.id != user.id) return; // энэ хооронд гарсан → хариуг хаяна
+      if (_user?.id != user.id) return;  
       _parcels = result.parcels;
       _isOffline = result.isOffline;
     } on AppException catch (e) {
@@ -45,7 +46,7 @@ class ParcelProvider extends ChangeNotifier {
       }
     }
   }
-
+ 
   void clear() {
     _user = null;
     _parcels = [];
@@ -53,8 +54,7 @@ class ParcelProvider extends ChangeNotifier {
     _isOffline = false;
     _error = null;
     notifyListeners();
-  }
-
+  } 
 
   Future<String?> add({
     required String trackingCode,
@@ -84,6 +84,12 @@ class ParcelProvider extends ChangeNotifier {
 
   Future<String?> delete(String trackingCode) =>
       _change((user) => _repository.delete(user, trackingCode));
+
+  Future<String?> setWeight(String trackingCode, int weightGrams) =>
+      _change((user) => _repository.setWeight(user, trackingCode, weightGrams));
+
+  Future<String?> advance(String trackingCode, ParcelStatus target) =>
+      _change((user) => _repository.advance(user, trackingCode, target));
 
   Future<String?> _change(Future<void> Function(AppUser user) action) async {
     final user = _user;

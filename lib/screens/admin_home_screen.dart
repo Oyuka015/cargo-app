@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../core/formatters.dart';
@@ -115,6 +116,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     return Card(
                       child: ListTile(
                         isThreeLine: true,
+                        onTap: () => context.push(
+                          '/admin/parcels/${parcel.trackingCode}',
+                        ),
                         title: Text(parcel.trackingCode),
                         subtitle: Text(
                           '${parcel.ownerName} · ${parcel.ownerPhone}\n'

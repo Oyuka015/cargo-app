@@ -4,11 +4,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/app_exception.dart';
 import '../core/parcel_rules.dart';
+import '../core/pricing.dart';
 import '../models/app_user.dart';
 import '../models/parcel.dart';
 import '../models/parcel_status.dart';
 import 'app_database.dart';
-
+ 
 typedef ParcelResult = ({List<Parcel> parcels, bool isOffline});
  
 class ParcelRepository {
@@ -21,7 +22,7 @@ class ParcelRepository {
 
   CollectionReference<Map<String, dynamic>> get _parcels =>
       _firestore.collection('parcels');
-
+ 
   Future<ParcelResult> fetchParcels(AppUser viewer) async {
     try {
       final Query<Map<String, dynamic>> query = viewer.isAdmin
@@ -70,7 +71,7 @@ class ParcelRepository {
         );
         transaction.set(_parcels.doc(trackingCode), parcel.toFirestore());
       });
-
+ 
   Future<void> edit(
     AppUser user, {
     required String oldCode,
@@ -100,15 +101,48 @@ class ParcelRepository {
         transaction.delete(_parcels.doc(trackingCode));
       });
  
+  Future<void> setWeight(AppUser user, String trackingCode, int weightGrams) =>
+      _runTransaction((transaction) async {
+        final parcel = await _getParcel(transaction, trackingCode);
+        if (!ParcelRules.canSetWeight(user, parcel)) {
+          throw const AppException(
+            'Жинг зөвхөн админ «Агуулахад ирсэн» төлөвт бүртгэнэ',
+          );
+        }
+        transaction.update(_parcels.doc(trackingCode), {
+          'weightGrams': weightGrams,
+          'price': calculatePrice(weightGrams),
+        });
+      });
+ 
+  Future<void> advance(
+    AppUser user,
+    String trackingCode,
+    ParcelStatus target,
+  ) =>
+      _runTransaction((transaction) async {
+        final parcel = await _getParcel(transaction, trackingCode);
+        final error = ParcelRules.advanceError(user, parcel, target);
+        if (error != null) throw AppException(error);
+        transaction.update(_parcels.doc(trackingCode), {
+          'status': target.name,
+          'history.${target.name}': DateTime.now().millisecondsSinceEpoch,
+        });
+      });
+
+  Future<Parcel> _getParcel(Transaction transaction, String code) async {
+    final doc = await transaction.get(_parcels.doc(code));
+    final data = doc.data();
+    if (data == null) throw const AppException('Ачаа олдсонгүй');
+    return Parcel.fromFirestore(code, data);
+  }
+ 
   Future<Parcel> _getEditable(
     Transaction transaction,
     AppUser user,
     String code,
   ) async {
-    final doc = await transaction.get(_parcels.doc(code));
-    final data = doc.data();
-    if (data == null) throw const AppException('Ачаа олдсонгүй');
-    final parcel = Parcel.fromFirestore(code, data);
+    final parcel = await _getParcel(transaction, code);
     if (!ParcelRules.canEditOrDelete(user, parcel)) {
       throw const AppException(
         'Зөвхөн «Бүртгүүлсэн» төлөвт засах, устгах боломжтой',
@@ -122,8 +156,7 @@ class ParcelRepository {
     try {
       final doc = await transaction.get(_parcels.doc(code));
       if (doc.exists) throw duplicate;
-    } on FirebaseException catch (e) {
-      // Бусдын ачааг унших эрхгүй → тэр кодтой ачаа аль хэдийн байна.
+    } on FirebaseException catch (e) { 
       if (e.code == 'permission-denied') throw duplicate;
       rethrow;
     }
@@ -165,7 +198,7 @@ class ParcelRepository {
 
     final db = await _database.database;
     await db.transaction((txn) async {
-      await txn.delete('parcels');  
+      await txn.delete('parcels'); 
       await txn.delete('users');
       for (final user in users.values) {
         await txn.insert('users', user.toMap());

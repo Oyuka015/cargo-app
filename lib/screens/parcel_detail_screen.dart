@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 
 import '../core/formatters.dart';
 import '../core/parcel_rules.dart';
-import '../models/parcel_status.dart';
 import '../providers/auth_provider.dart';
 import '../providers/parcel_provider.dart';
+import '../widgets/status_timeline.dart';
 
 class ParcelDetailScreen extends StatelessWidget {
   const ParcelDetailScreen({super.key, required this.trackingCode});
@@ -86,24 +86,7 @@ class ParcelDetailScreen extends StatelessWidget {
             trailing: Text(parcel.price?.asPrice ?? '—'),
           ),
           const Divider(),
-          ListTile(
-            title: Text(
-              'Төлөвийн түүх',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          for (final status in ParcelStatus.values)
-            ListTile(
-              leading: Icon(
-                parcel.enteredAt(status) == null
-                    ? Icons.radio_button_unchecked
-                    : Icons.check_circle,
-              ),
-              title: Text(status.label),
-              subtitle: Text(
-                parcel.enteredAt(status)?.asDateTime ?? 'Хүлээгдэж байна',
-              ),
-            ),
+          StatusTimeline(parcel: parcel),
         ],
       ),
     );

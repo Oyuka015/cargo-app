@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/auth_provider.dart';
 import '../screens/admin_home_screen.dart';
+import '../screens/admin_parcel_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/parcel_detail_screen.dart';
 import '../screens/parcel_form_screen.dart';
@@ -10,8 +11,7 @@ import '../screens/register_screen.dart';
 import 'route_guard.dart';
 
 GoRouter createRouter(AuthProvider auth) => GoRouter(
-      initialLocation: '/login',
-      // Нэвтрэх, гарах бүрт redirect дахин ажиллана.
+      initialLocation: '/login', 
       refreshListenable: auth,
       redirect: (context, state) =>
           redirectFor(user: auth.user, path: state.uri.path),
@@ -27,8 +27,7 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         GoRoute(
           path: '/parcels',
           builder: (context, state) => const ParcelListScreen(),
-          routes: [
-            // 'new' нь ':code'-оос өмнө байх ёстой.
+          routes: [ 
             GoRoute(
               path: 'new',
               builder: (context, state) => const ParcelFormScreen(),
@@ -52,6 +51,14 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         GoRoute(
           path: '/admin',
           builder: (context, state) => const AdminHomeScreen(),
+          routes: [
+            GoRoute(
+              path: 'parcels/:code',
+              builder: (context, state) => AdminParcelScreen(
+                trackingCode: state.pathParameters['code'] ?? '',
+              ),
+            ),
+          ],
         ),
       ],
     );

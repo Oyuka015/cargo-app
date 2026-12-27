@@ -1,0 +1,91 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && profile().role == 'admin';
+    }
+ 
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'role'])
+        && request.resource.data.role == 'customer'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.phone.matches('^[6-9][0-9]{7}$')
+        && request.auth.token.email == request.resource.data.phone + '@cargo.app';
+      allow update, delete: if false;
+    }
+ 
+    match /parcels/{code} {
+
+      function isOwner() {
+        return resource.data.ownerId == request.auth.uid;
+      }
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function nextStatus(status) {
+        return {
+          'registered': 'atWarehouse',
+          'atWarehouse': 'inTransit',
+          'inTransit': 'arrived',
+          'arrived': 'delivered'
+        }[status];
+      }
+ 
+      allow get: if signedIn() && (resource == null || isOwner() || isAdmin());
+      allow list: if isAdmin() || (signedIn() && isOwner());
+
+      allow create: if signedIn()
+        && profile().role == 'customer'
+        && code.matches('^[A-Z0-9]{8,20}$')
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerName == profile().name
+        && request.resource.data.ownerPhone == profile().phone
+        && request.resource.data.status == 'registered'
+        && request.resource.data.weightGrams == null
+        && request.resource.data.price == null
+        && request.resource.data.history.keys().hasOnly(['registered']);
+ 
+      allow update: if signedIn()
+        && isOwner()
+        && resource.data.status == 'registered'
+        && changed().hasOnly(['description']);
+ 
+      allow update: if isAdmin()
+        && resource.data.status == 'atWarehouse'
+        && changed().hasOnly(['weightGrams', 'price'])
+        && request.resource.data.weightGrams is int
+        && request.resource.data.weightGrams > 0
+        && request.resource.data.weightGrams <= 1000000
+        && request.resource.data.price is int
+        && request.resource.data.price >= 3000;
+ 
+      allow update: if isAdmin()
+        && changed().hasOnly(['status', 'history'])
+        && request.resource.data.status == nextStatus(resource.data.status)
+        && (request.resource.data.status != 'inTransit'
+            || resource.data.weightGrams != null)
+        && request.resource.data.history.diff(resource.data.history)
+            .affectedKeys().hasOnly([request.resource.data.status]);
+
+      allow delete: if signedIn()
+        && isOwner()
+        && resource.data.status == 'registered';
+    }
+  }
+}

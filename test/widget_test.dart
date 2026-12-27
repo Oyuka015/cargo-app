@@ -10,8 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 const customer =
     AppUser(id: 'u1', name: 'Бат', phone: '99112233', role: UserRole.customer);
-
-/// Firebase-гүй хуурамч repository-ууд.
+const admin =
+    AppUser(id: 'a1', name: 'Админ', phone: '99000000', role: UserRole.admin);
+ 
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository(this.savedUser);
 
@@ -41,11 +42,15 @@ class FakeParcelRepository implements ParcelRepository {
         parcels: [
           Parcel(
             trackingCode: 'ABCD1234',
-            ownerId: viewer.id,
-            description: 'Гутал',
-            status: ParcelStatus.arrived,
-            weightGrams: 2500,
-            price: 7000,
+            ownerId: customer.id,
+            ownerName: customer.name,
+            ownerPhone: customer.phone,
+            description: 'Гутал', 
+            status: viewer.isAdmin
+                ? ParcelStatus.atWarehouse
+                : ParcelStatus.arrived,
+            weightGrams: viewer.isAdmin ? null : 2500,
+            price: viewer.isAdmin ? null : 7000,
             createdAt: DateTime(2026, 12, 25),
           ),
         ],
@@ -69,6 +74,20 @@ class FakeParcelRepository implements ParcelRepository {
 
   @override
   Future<void> delete(AppUser user, String trackingCode) async {}
+
+  @override
+  Future<void> setWeight(
+    AppUser user,
+    String trackingCode,
+    int weightGrams,
+  ) async {}
+
+  @override
+  Future<void> advance(
+    AppUser user,
+    String trackingCode,
+    ParcelStatus target,
+  ) async {}
 }
 
 Future<void> pumpApp(WidgetTester tester, {AppUser? savedUser}) async {
@@ -95,5 +114,15 @@ void main() {
     expect(find.text('ABCD1234'), findsOneWidget);
     // Нийт төлбөр + картын үнэ
     expect(find.text('7 000₮'), findsNWidgets(2));
+  });
+
+  testWidgets('админ жин бичихэд үнэ бодогдоно', (tester) async {
+    await pumpApp(tester, savedUser: admin);
+    expect(find.textContaining('99112233'), findsOneWidget);
+    await tester.tap(find.text('ABCD1234'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('weight-field')), '2.5');
+    await tester.pump();
+    expect(find.text('Үнэ: 7 000₮'), findsOneWidget);
   });
 }
